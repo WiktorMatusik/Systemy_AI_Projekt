@@ -244,14 +244,17 @@ def process_single_image(image_filename):
                 time.sleep(2)
 
     raw_baza = load_baza_emails()
-    matched_person, matched_email, was_fuzzy = find_best_match_in_baza(
+    matched_person, matched_email, was_fuzzy, best_ratio = find_best_match_in_baza(
         odczytana_osoba, raw_baza, cutoff=0.75
     )
 
-    if was_fuzzy:
-        print(f"[LOG FUZZY] Dopasowano '{odczytana_osoba}' -> '{matched_person}' ({matched_email})")
+    print(f"[LOG MATCH] Surowe Gemini: '{odczytana_osoba}' | Dopasowano: '{matched_person}' ({matched_email}) | ratio={best_ratio:.2f} | fuzzy={was_fuzzy}")
 
     tresc = f"Cześć {matched_person.title()},\n\nW skrytce czeka Twój dokument."
+
+    # if was_fuzzy:
+    #     print(f"[LOG FUZZY] Dopasowano '{odczytana_osoba}' -> '{matched_person}' ({matched_email})")
+
 
     new_item = {
         "id": int(time.time() * 1000),
