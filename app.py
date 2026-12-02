@@ -245,7 +245,7 @@ def process_single_image(image_filename):
 
     raw_baza = load_baza_emails()
     matched_person, matched_email, was_fuzzy, best_ratio = find_best_match_in_baza(
-        odczytana_osoba, raw_baza, cutoff=0.75
+        odczytana_osoba, raw_baza, cutoff=0.70
     )
 
     print(f"[LOG MATCH] Surowe Gemini: '{odczytana_osoba}' | Dopasowano: '{matched_person}' ({matched_email}) | ratio={best_ratio:.2f} | fuzzy={was_fuzzy}")
