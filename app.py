@@ -23,21 +23,43 @@ PENDING_FILE = os.path.join(BASE_DIR, 'pending.json')
 HISTORY_FILE = os.path.join(BASE_DIR, 'history.json')
 
 # Wczytanie klucza API Gemini
-API_KEY = None
-if os.path.exists(KEY_FILE):
-    try:
-        with open(KEY_FILE, 'r', encoding='utf-8') as f:
-            API_KEY = json.load(f).get("api_key")
-    except Exception as e:
-        print(f"[LOG ERROR] Błąd odczytu KEY.json: {e}")
+# API_KEY = None
+# if os.path.exists(KEY_FILE):
+#     try:
+#         with open(KEY_FILE, 'r', encoding='utf-8') as f:
+#             API_KEY = json.load(f).get("api_key")
+#     except Exception as e:
+#         print(f"[LOG ERROR] Błąd odczytu KEY.json: {e}")
 
+# client = genai.Client(api_key=API_KEY) if API_KEY else None
+
+GEMINI_ENC_FILE = os.path.join(BASE_DIR, 'gemini.enc')
+
+def get_gemini_api_key():
+    enc_key = os.environ.get("GEMINI_ENC_KEY")
+    if enc_key and os.path.exists(GEMINI_ENC_FILE):
+        try:
+            cipher = Fernet(enc_key.encode("utf-8"))
+            with open(GEMINI_ENC_FILE, "rb") as f:
+                data = json.loads(cipher.decrypt(f.read()).decode("utf-8"))
+            return data.get("api_key")
+        except Exception as e:
+            print(f"[LOG GEMINI ERROR] Błąd odszyfrowywania gemini.enc: {e}")
+
+    if os.path.exists(KEY_FILE):
+        try:
+            with open(KEY_FILE, 'r', encoding='utf-8') as f:
+                return json.load(f).get("api_key")
+        except Exception as e:
+            print(f"[LOG ERROR] Błąd odczytu KEY.json: {e}")
+    return None
+
+API_KEY = get_gemini_api_key()
 client = genai.Client(api_key=API_KEY) if API_KEY else None
 
+
 # Konfiguracja SMTP
-# SMTP_SERVER = "smtp.gmail.com"
-# SMTP_PORT = 587
-# SMTP_USER = "projektai2137@gmail.com"
-# SMTP_PASSWORD = "dnvu rghj ihcl etpd"
+
 
 SMTP_ENC_FILE = os.path.join(BASE_DIR, 'smtp.enc')
 
