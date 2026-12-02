@@ -10,6 +10,7 @@ from flask import Flask, render_template_string, request, redirect, url_for, sen
 from google import genai
 from google.genai import types
 from cryptography.fernet import Fernet
+import difflib
 
 
 # ==========================================
@@ -167,6 +168,33 @@ def get_available_jpg_files():
     files_info.sort(key=lambda x: x["timestamp"], reverse=True)
     return files_info
 
+def find_best_match_in_baza(detected_name, baza_dict, cutoff=0.75):
+    """
+    Zwraca krotkę: (dopasowana_osoba, email, czy_fuzzy)
+    """
+    if not detected_name:
+        return "NIEZNANA OSOBA", "brak_w_bazie@domena.com", False
+
+    cleaned_detected = " ".join(detected_name.strip().upper().split())
+    if not baza_dict:
+        return cleaned_detected, "brak_w_bazie@domena.com", False
+
+    baza_normalized = {" ".join(k.strip().upper().split()): v.strip() for k, v in baza_dict.items()}
+
+    # 1. Dokładne dopasowanie po normalizacji spacji i wielkości liter
+    if cleaned_detected in baza_normalized:
+        return cleaned_detected, baza_normalized[cleaned_detected], False
+
+    # 2. Dopasowanie najbardziej zbliżonego wpisu przy literówce
+    candidates = list(baza_normalized.keys())
+    matches = difflib.get_close_matches(cleaned_detected, candidates, n=1, cutoff=cutoff)
+    if matches:
+        best_key = matches[0]
+        return best_key, baza_normalized[best_key], True
+
+    return cleaned_detected, "brak_w_bazie@domena.com", False
+
+
 def process_single_image(image_filename):
     image_path = os.path.join(TEST_DIR, image_filename)
     if not os.path.exists(image_path) or not client:
@@ -211,21 +239,29 @@ def process_single_image(image_filename):
                 time.sleep(2)
 
     raw_baza = load_baza_emails()
-    baza_upper = {k.strip().upper(): v.strip() for k, v in raw_baza.items()}
-    matched_email = baza_upper.get(odczytana_osoba, "brak_w_bazie@domena.com")
-    tresc = f"Cześć {odczytana_osoba.title()},\n\nW skrytce czeka Twój dokument."
+    matched_person, matched_email, was_fuzzy = find_best_match_in_baza(
+        odczytana_osoba, raw_baza, cutoff=0.75
+    )
+
+    if was_fuzzy:
+        print(f"[LOG FUZZY] Dopasowano '{odczytana_osoba}' -> '{matched_person}' ({matched_email})")
+
+    tresc = f"Cześć {matched_person.title()},\n\nW skrytce czeka Twój dokument."
 
     new_item = {
         "id": int(time.time() * 1000),
         "filename": image_filename,
-        "person": odczytana_osoba,
+        "person": matched_person,
+        "raw_person": odczytana_osoba,
         "email": matched_email,
         "body": tresc,
         "status": "Oczekuje na wysłanie"
     }
     pending_emails.insert(0, new_item)
     save_json_file(PENDING_FILE, pending_emails)
-    print(f"[LOG KOLEJKA] Dodano [{image_filename}]: {odczytana_osoba} -> {matched_email}")
+    print(f"[LOG KOLEJKA] Dodano [{image_filename}]: {matched_person} -> {matched_email}")
+
+
 
 # ==========================================
 # 4. OBSŁUGA PRZYCISKU GPIO (gpiod v2)
