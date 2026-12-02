@@ -170,30 +170,35 @@ def get_available_jpg_files():
 
 def find_best_match_in_baza(detected_name, baza_dict, cutoff=0.75):
     """
-    Zwraca krotkę: (dopasowana_osoba, email, czy_fuzzy)
+    Zwraca krotkę: (dopasowana_osoba, email, czy_fuzzy, najlepszy_ratio)
     """
     if not detected_name:
-        return "NIEZNANA OSOBA", "brak_w_bazie@domena.com", False
+        return "NIEZNANA OSOBA", "brak_w_bazie@domena.com", False, 0.0
 
     cleaned_detected = " ".join(detected_name.strip().upper().split())
+    if cleaned_detected in ("", "NIEZNANA OSOBA", "BRAK", "NONE"):
+        return "NIEZNANA OSOBA", "brak_w_bazie@domena.com", False, 0.0
+
     if not baza_dict:
-        return cleaned_detected, "brak_w_bazie@domena.com", False
+        return cleaned_detected, "brak_w_bazie@domena.com", False, 0.0
 
     baza_normalized = {" ".join(k.strip().upper().split()): v.strip() for k, v in baza_dict.items()}
 
-    # 1. Dokładne dopasowanie po normalizacji spacji i wielkości liter
     if cleaned_detected in baza_normalized:
-        return cleaned_detected, baza_normalized[cleaned_detected], False
+        return cleaned_detected, baza_normalized[cleaned_detected], False, 1.0
 
-    # 2. Dopasowanie najbardziej zbliżonego wpisu przy literówce
-    candidates = list(baza_normalized.keys())
-    matches = difflib.get_close_matches(cleaned_detected, candidates, n=1, cutoff=cutoff)
-    if matches:
-        best_key = matches[0]
-        return best_key, baza_normalized[best_key], True
+    best_key = None
+    best_ratio = 0.0
+    for key in baza_normalized.keys():
+        ratio = difflib.SequenceMatcher(None, cleaned_detected, key).ratio()
+        if ratio > best_ratio:
+            best_ratio = ratio
+            best_key = key
 
-    return cleaned_detected, "brak_w_bazie@domena.com", False
+    if best_key and best_ratio >= cutoff:
+        return best_key, baza_normalized[best_key], True, best_ratio
 
+    return cleaned_detected, "brak_w_bazie@domena.com", False, best_ratio
 
 def process_single_image(image_filename):
     image_path = os.path.join(TEST_DIR, image_filename)
