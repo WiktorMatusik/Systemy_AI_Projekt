@@ -220,7 +220,7 @@ def process_single_image(image_filename):
     _, buffer = cv2.imencode('.jpg', img_small, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
 
     prompt = (
-        "Przeanalizuj to zdjęcie. Znajdź imię i nazwisko głównej osoby. "
+        "Przeanalizuj to zdjęcie. Znajdź imię i nazwisko głównej osoby (tekst na dokumencie lub etykiecie może być obrócony o 90 lub 180 stopni). "
         "Zwróć TYLKO imię i nazwisko wielkimi literami w jednej linii (np. JAN KOWALSKI). "
         "Nie dodawaj żadnych innych słów ani znaków."
     )
