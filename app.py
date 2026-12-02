@@ -9,6 +9,8 @@ from email.mime.multipart import MIMEMultipart
 from flask import Flask, render_template_string, request, redirect, url_for, send_from_directory, session
 from google import genai
 from google.genai import types
+from cryptography.fernet import Fernet
+
 
 # ==========================================
 # 1. ŚCIEŻKI I WCZYTANIE KLUCZY / BAZY
@@ -32,10 +34,28 @@ if os.path.exists(KEY_FILE):
 client = genai.Client(api_key=API_KEY) if API_KEY else None
 
 # Konfiguracja SMTP
-SMTP_SERVER = "smtp.gmail.com"
-SMTP_PORT = 587
-SMTP_USER = "projektai2137@gmail.com"
-SMTP_PASSWORD = "dnvu rghj ihcl etpd"
+# SMTP_SERVER = "smtp.gmail.com"
+# SMTP_PORT = 587
+# SMTP_USER = "projektai2137@gmail.com"
+# SMTP_PASSWORD = "dnvu rghj ihcl etpd"
+
+SMTP_ENC_FILE = os.path.join(BASE_DIR, 'smtp.enc')
+
+def get_smtp_config():
+    enc_key = os.environ.get("SMTP_ENC_KEY")
+    if not enc_key:
+        print("[LOG SMTP ERROR] Brak zmiennej środowiskowej SMTP_ENC_KEY!")
+        return None
+    if not os.path.exists(SMTP_ENC_FILE):
+        print("[LOG SMTP ERROR] Brak pliku smtp.enc!")
+        return None
+    try:
+        cipher = Fernet(enc_key.encode("utf-8"))
+        decrypted_json = cipher.decrypt(open(SMTP_ENC_FILE, "rb").read()).decode("utf-8")
+        return json.loads(decrypted_json)
+    except Exception as e:
+        print(f"[LOG SMTP ERROR] Błąd odszyfrowywania konfiguracji SMTP: {e}")
+        return None
 
 # ==========================================
 # FUNKCJE ZAPISU I ODCZYTU DANYCH (JSON)
@@ -80,16 +100,19 @@ def save_baza_emails(baza_data):
 # 2. WYSYŁKA SMTP
 # ==========================================
 def send_email(recipient_email, subject, body_text):
+    cfg = get_smtp_config()
+    if not cfg:
+        return False
     try:
         msg = MIMEMultipart()
-        msg['From'] = SMTP_USER
-        msg['To'] = recipient_email
-        msg['Subject'] = subject
-        msg.attach(MIMEText(body_text, 'plain', 'utf-8'))
+        msg["From"] = cfg["smtp_user"]
+        msg["To"] = recipient_email
+        msg["Subject"] = subject
+        msg.attach(MIMEText(body_text, "plain", "utf-8"))
 
-        server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT)
+        server = smtplib.SMTP(cfg["smtp_server"], int(cfg["smtp_port"]))
         server.starttls()
-        server.login(SMTP_USER, SMTP_PASSWORD)
+        server.login(cfg["smtp_user"], cfg["smtp_password"])
         server.send_message(msg)
         server.close()
         print(f"[LOG SMTP] E-mail wysłany pomyślnie do {recipient_email}")
